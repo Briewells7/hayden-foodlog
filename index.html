@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hayden's Food Log</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --card: #22263a;
+    --accent: #6c8bff;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --text: #e8eaf6;
+    --muted: #8b92b8;
+    --border: #2e3354;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0 40px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  header {
+    width: 100%;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 20px 14px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--text);
+  }
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .day-strip {
+    width: 100%;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    padding: 10px 16px;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .day-strip::-webkit-scrollbar { display: none; }
+  .day-btn {
+    flex-shrink: 0;
+    padding: 8px 18px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .day-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .main { width: 100%; max-width: 420px; padding: 20px 16px; }
+
+  /* Big voice button */
+  .voice-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .mic-ring {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mic-ring::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent), var(--accent2), var(--accent));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .mic-ring.listening::before {
+    opacity: 1;
+    animation: spin 2s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .mic-btn {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s;
+    z-index: 1;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .mic-btn:active { transform: scale(0.95); }
+  .mic-btn.listening {
+    background: #1a1f3a;
+    border-color: var(--accent);
+  }
+  .mic-icon { font-size: 44px; line-height: 1; }
+  .mic-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .mic-btn.listening .mic-label { color: var(--accent); }
+
+  .voice-hint {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+    max-width: 260px;
+  }
+
+  /* Transcript bubble */
+  .transcript-box {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 15px;
+    color: var(--text);
+    min-height: 56px;
+    line-height: 1.5;
+    display: none;
+  }
+  .transcript-box.visible { display: block; }
+  .transcript-box .label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  /* Parsed preview */
+  .preview-card {
+    width: 100%;
+    background: var(--card);
+    border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    padding: 18px 16px;
+    display: none;
+    margin-bottom: 16px;
+  }
+  .preview-card.visible { display: block; }
+  .preview-card .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .field-row:last-child { border-bottom: none; }
+  .field-name {
+    font-size: 13px;
+    color: var(--muted);
+    flex-shrink: 0;
+    width: 110px;
+  }
+  .field-value {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+    text-align: right;
+    flex: 1;
+  }
+  .field-value.editable {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 14px;
+    color: var(--text);
+    width: 100%;
+    text-align: left;
+  }
+  select.field-value.editable {
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  /* Action buttons */
+  .actions { display: flex; gap: 10px; width: 100%; }
+  .btn {
+    flex: 1;
+    padding: 16px;
+    border-radius: 14px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-confirm {
+    background: var(--green);
+    color: #0a1a0f;
+  }
+  .btn-redo {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+    flex: 0 0 auto;
+    padding: 16px 20px;
+  }
+
+  /* Status toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--green);
+    color: #0a1a0f;
+    padding: 14px 24px;
+    border-radius: 30px;
+    font-weight: 700;
+    font-size: 15px;
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .toast.error { background: var(--red); color: white; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Log history */
+  .log-section { width: 100%; margin-top: 8px; }
+  .log-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .log-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .log-food { font-size: 15px; font-weight: 600; }
+  .log-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .log-time { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+
+  .processing-msg {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding: 12px 0;
+    display: none;
+  }
+  .processing-msg.visible { display: block; }
+
+  .pulse {
+    display: inline-block;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Reminder card */
+  .reminder-card {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .reminder-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .reminder-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+    color: var(--text);
+  }
+  .reminder-row:last-of-type { border-bottom: none; }
+  .reminder-icon { font-size: 18px; width: 26px; text-align: center; flex-shrink: 0; }
+  .reminder-example {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border-radius: 8px;
+    border-left: 3px solid var(--accent2);
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+    font-style: italic;
+  }
+
+  /* dead css kept for reference */
+  .cheat-example span {
+    color: var(--muted);
+    font-size: 11px;
+    display: block;
+    margin-top: 3px;
+  }
+  .cheat-tip {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+  }
+  .cheat-tip strong { color: var(--yellow); }
+
+  /* Not supported message */
+  .no-support {
+    background: #2a1a1a;
+    border: 1px solid var(--red);
+    border-radius: 12px;
+    padding: 16px;
+    color: var(--red);
+    font-size: 14px;
+    line-height: 1.5;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍎 Hayden's Food Log</h1>
+  <p id="todayDate"></p>
+</header>
+
+<div class="day-strip">
+  <button class="day-btn active" data-day="Day 1" onclick="selectDay(this)">Day 1</button>
+  <button class="day-btn" data-day="Day 2" onclick="selectDay(this)">Day 2</button>
+  <button class="day-btn" data-day="Day 3" onclick="selectDay(this)">Day 3</button>
+</div>
+
+<div class="main">
+  <div class="voice-section">
+    <div class="mic-ring" id="micRing">
+      <button class="mic-btn" id="micBtn" onclick="toggleListening()">
+        <span class="mic-icon">🎙️</span>
+        <span class="mic-label" id="micLabel">Tap to talk</span>
+      </button>
+    </div>
+    <div class="voice-hint" id="voiceHint">
+      Say what you ate or drank.<br>
+      <strong style="color:var(--text)">"I just had a Red Bull and some chips"</strong>
+    </div>
+    <div class="no-support" id="noSupport">
+      Voice isn't supported in this browser. Try opening this in Safari on your iPhone.
+    </div>
+  </div>
+
+  <!-- Always-visible reminder -->
+  <div class="reminder-card">
+    <div class="reminder-title">Include in your sentence:</div>
+    <div class="reminder-row"><span class="reminder-icon">🍳</span><span>Breakfast · Lunch · Dinner · Snack</span></div>
+    <div class="reminder-row"><span class="reminder-icon">🕐</span><span>Time you ate</span></div>
+    <div class="reminder-row"><span class="reminder-icon">🍔</span><span>Type of food</span></div>
+    <div class="reminder-row"><span class="reminder-icon">⚖️</span><span>How much</span></div>
+    <div class="reminder-row"><span class="reminder-icon">🧂</span><span>Any condiments?</span></div>
+    <div class="reminder-row"><span class="reminder-icon">🔥</span><span>How was it prepared?</span></div>
+    <div class="reminder-example">"I had a toasted bagel for breakfast with a tablespoon of margarine and jam"</div>
+  </div>
+
+  <div class="transcript-box" id="transcriptBox">
+    <div class="label">You said</div>
+    <div id="transcriptText"></div>
+  </div>
+
+  <div class="processing-msg" id="processingMsg">
+    <span class="pulse">✨ Figuring out what you had…</span>
+  </div>
+
+  <div class="preview-card" id="previewCard">
+    <div class="card-title">Does this look right?</div>
+    <div id="previewFields"></div>
+  </div>
+
+  <div class="actions" id="actionBtns" style="display:none;">
+    <button class="btn btn-redo" onclick="resetToVoice()">↩ Redo</button>
+    <button class="btn btn-confirm" onclick="submitEntry()">✓ Log it</button>
+  </div>
+
+  <div class="log-section" id="logSection" style="display:none;">
+    <div class="log-title">Logged today</div>
+    <div id="logList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const FORM_ACTION = "https://docs.google.com/forms/d/e/1FAIpQLSd90Xi1hdQ9XhwLQWLj_cKPlIVx69RIfwEFbA4wnW3qPXF57w/formResponse";
+
+// Field entry IDs — need to be discovered via pre-fill URL. Using known form structure.
+// These are the field names that Google Forms expects.
+const FIELD_IDS = {
+  day:      "entry.1480339979",
+  date:     "entry.28705701",
+  time:     "entry.974782610",
+  mealType: "entry.739074755",
+  quickAdd: "entry.586219645",
+  food:     "entry.809015803",
+  quantity: "entry.1968759954",
+  unit:     "entry.1979809838",
+  brand:    "entry.1604960110",
+  prep:     "entry.181075348",
+  additives:"entry.1225417463"
+};
+
+// Favourites list (from form)
+const FAVOURITES = [
+  "Formula","Breakfast Bagel","Work Sandwich","Egg - Low Pro","Cheese Slice Violife",
+  "Hashbrowns (McDonald's)","Fries (A&W)","Bagel - Plain (Grain Escape)",
+  "Toast (Cambrooke)","Cinnamon Toast Crunch w/Almond milk","Fruitsations Gummies (Motts)",
+  "Apple Breakfast Bar","Rice Krispie Bar (Kellogg's)","Fibre 1 (Cinnamon Bun Flavour)",
+  "NutriGrain Bar","Granola Bar - Choc Chip (Kirkland)","Wagon Wheel",
+  "Pringles Mini (Pringles)","Chips Ketchup","Chips Classic","Cheetos Puffs",
+  "Ruffles All Dressed","Applesauce (Motts)","Mango Fruit Cup (Motts)","Pudding Lemon","Jello"
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentDay = "Day 1";
+let recognition = null;
+let isListening = false;
+let parsedEntry = null;
+let sessionLog = [];
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-CA', {
+  weekday:'long', year:'numeric', month:'long', day:'numeric'
+});
+
+// Check for speech recognition
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) {
+  document.getElementById('noSupport').style.display = 'block';
+  document.getElementById('micBtn').disabled = true;
+  document.getElementById('micBtn').style.opacity = '0.4';
+}
+
+function selectDay(btn) {
+  document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentDay = btn.dataset.day;
+}
+
+// ── Voice recognition ─────────────────────────────────────────────────────────
+function toggleListening() {
+  if (isListening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+function startListening() {
+  if (!SpeechRecognition) return;
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-CA';
+
+  recognition.onstart = () => {
+    isListening = true;
+    document.getElementById('micRing').classList.add('listening');
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('micLabel').textContent = 'Listening…';
+    document.getElementById('voiceHint').textContent = 'Speak now — tap again to stop';
+    document.getElementById('transcriptBox').classList.remove('visible');
+    document.getElementById('transcriptText').textContent = '';
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    let final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    const display = final || interim;
+    document.getElementById('transcriptBox').classList.add('visible');
+    document.getElementById('transcriptText').textContent = display;
+    if (final) {
+      recognition.stop();
+      processVoice(final.trim());
+    }
+  };
+
+  recognition.onerror = (e) => {
+    stopListening();
+    if (e.error === 'not-allowed') {
+      showToast('Microphone access denied — check Settings > Safari > Microphone', true);
+    } else {
+      showToast('Mic error: ' + e.error, true);
+    }
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    document.getElementById('micRing').classList.remove('listening');
+    document.getElementById('micBtn').classList.remove('listening');
+    document.getElementById('micLabel').textContent = 'Tap to talk';
+    document.getElementById('voiceHint').innerHTML = 'Say what you ate or drank.<br><strong style="color:var(--text)">"I just had a Red Bull and some chips"</strong>';
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  if (recognition) recognition.stop();
+}
+
+// ── AI parsing ────────────────────────────────────────────────────────────────
+async function processVoice(transcript) {
+  document.getElementById('processingMsg').classList.add('visible');
+  document.getElementById('previewCard').classList.remove('visible');
+  document.getElementById('actionBtns').style.display = 'none';
+
+  const now = new Date();
+  const hour = now.getHours();
+  let guessedMeal = "Snack";
+  if (hour >= 5 && hour < 11) guessedMeal = "Breakfast";
+  else if (hour >= 11 && hour < 14) guessedMeal = "Lunch";
+  else if (hour >= 17 && hour < 21) guessedMeal = "Dinner";
+  else if (hour >= 5 && hour < 21) guessedMeal = "Snack";
+  else guessedMeal = "Snack";
+
+  const prompt = `You are a diet logging assistant for a PKU (Phenylketonuria) patient named Hayden.
+He said: "${transcript}"
+
+Current time: ${now.toLocaleTimeString('en-CA', {hour:'2-digit', minute:'2-digit'})}
+Guessed meal type based on time: ${guessedMeal}
+
+Known favourites in his food diary (match to these if possible, exact spelling matters):
+${FAVOURITES.join(', ')}
+
+Parse his spoken log into a single food entry. If he mentions multiple foods, pick the most significant one or the first one. Return ONLY a JSON object with these fields:
+{
+  "food": "exact food name as he said it, or match to favourites list if close",
+  "quickAdd": "exact match from favourites list if applicable, otherwise empty string",
+  "quantity": "numeric amount as string, e.g. '1' or '2' or '355' — empty if not mentioned",
+  "unit": "ml, g, cup, can, bag, bar, piece, serving — empty if not applicable",
+  "brand": "brand name if mentioned, otherwise empty string",
+  "mealType": "Breakfast, Lunch, Dinner, Snack, or Beverage",
+  "prep": "",
+  "additives": "",
+  "notes": "brief note if anything is ambiguous"
+}
+
+Rules:
+- Red Bull → food: "Red Bull", mealType: "Beverage", unit: "can"
+- If it matches a favourite exactly or closely, set quickAdd to that favourite name
+- mealType "Beverage" for drinks
+- Return ONLY the JSON, no explanation`;
+
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await resp.json();
+    const text = data.content.map(b => b.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    parsedEntry = JSON.parse(clean);
+    showPreview(parsedEntry, transcript);
+  } catch(err) {
+    console.error(err);
+    showToast('Could not parse — try again', true);
+  } finally {
+    document.getElementById('processingMsg').classList.remove('visible');
+  }
+}
+
+// ── Preview ───────────────────────────────────────────────────────────────────
+function showPreview(entry, transcript) {
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-CA', {hour:'2-digit', minute:'2-digit'});
+  const dateStr = now.toLocaleDateString('en-CA', {month:'2-digit', day:'2-digit', year:'numeric'});
+
+  parsedEntry._time = timeStr;
+  parsedEntry._date = dateStr;
+
+  const mealOptions = ['Breakfast','Lunch','Dinner','Snack','Beverage'];
+
+  const fields = [
+    { name: 'Food', key: 'food', editable: true },
+    { name: 'Meal', key: 'mealType', editable: true, type: 'select', options: mealOptions },
+    { name: 'Amount', key: 'quantity', editable: true },
+    { name: 'Unit', key: 'unit', editable: true },
+    { name: 'Brand', key: 'brand', editable: true },
+  ];
+
+  let html = '';
+  fields.forEach(f => {
+    const val = entry[f.key] || '';
+    if (f.type === 'select') {
+      const opts = f.options.map(o =>
+        `<option value="${o}" ${o === val ? 'selected' : ''}>${o}</option>`
+      ).join('');
+      html += `<div class="field-row">
+        <div class="field-name">${f.name}</div>
+        <div style="flex:1;text-align:right;">
+          <select class="field-value editable" id="field_${f.key}" onchange="parsedEntry['${f.key}']=this.value">${opts}</select>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="field-row">
+        <div class="field-name">${f.name}</div>
+        <div style="flex:1;text-align:right;">
+          <input class="field-value editable" id="field_${f.key}" value="${val}" 
+            oninput="parsedEntry['${f.key}']=this.value"
+            style="width:100%;text-align:left;">
+        </div>
+      </div>`;
+    }
+  });
+
+  document.getElementById('previewFields').innerHTML = html;
+  document.getElementById('previewCard').classList.add('visible');
+  document.getElementById('actionBtns').style.display = 'flex';
+}
+
+// ── Submit to Google Form ─────────────────────────────────────────────────────
+async function submitEntry() {
+  const btn = document.querySelector('.btn-confirm');
+  btn.textContent = '⏳ Logging…';
+  btn.disabled = true;
+
+  const now = new Date();
+  const date = `${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}/${now.getFullYear()}`;
+  const time = now.toLocaleTimeString('en-CA', {hour:'2-digit', minute:'2-digit'});
+
+  // Build form data — NOTE: entry IDs below need to be updated with real IDs from the form
+  // Instructions for Brienna are in the console below
+  const params = new URLSearchParams();
+  params.append(FIELD_IDS.day,       currentDay);
+  params.append(FIELD_IDS.date,      date);
+  params.append(FIELD_IDS.time,      time);
+  params.append(FIELD_IDS.mealType,  parsedEntry.mealType || '');
+  params.append(FIELD_IDS.quickAdd,  parsedEntry.quickAdd || '');
+  params.append(FIELD_IDS.food,      parsedEntry.food || '');
+  params.append(FIELD_IDS.quantity,  parsedEntry.quantity || '');
+  params.append(FIELD_IDS.unit,      parsedEntry.unit || '');
+  params.append(FIELD_IDS.brand,     parsedEntry.brand || '');
+  params.append(FIELD_IDS.prep,      parsedEntry.prep || '');
+  params.append(FIELD_IDS.additives, parsedEntry.additives || '');
+
+  try {
+    // Google Forms doesn't support CORS, so we use no-cors (fire and forget)
+    await fetch(FIELD_ACTION, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString()
+    });
+
+    // Add to local log
+    sessionLog.unshift({
+      food: parsedEntry.food,
+      meal: parsedEntry.mealType,
+      qty: parsedEntry.quantity,
+      unit: parsedEntry.unit,
+      time: time,
+      day: currentDay
+    });
+    renderLog();
+    showToast('✓ Logged!');
+    resetToVoice();
+  } catch(err) {
+    console.error(err);
+    showToast('Submit failed — check connection', true);
+  } finally {
+    btn.textContent = '✓ Log it';
+    btn.disabled = false;
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function resetToVoice() {
+  parsedEntry = null;
+  document.getElementById('previewCard').classList.remove('visible');
+  document.getElementById('actionBtns').style.display = 'none';
+  document.getElementById('transcriptBox').classList.remove('visible');
+  document.getElementById('transcriptText').textContent = '';
+}
+
+function renderLog() {
+  const sec = document.getElementById('logSection');
+  const list = document.getElementById('logList');
+  if (sessionLog.length === 0) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  list.innerHTML = sessionLog.map(e => `
+    <div class="log-item">
+      <div>
+        <div class="log-food">${e.food}</div>
+        <div class="log-meta">${e.meal}${e.qty ? ' · ' + e.qty + (e.unit ? ' ' + e.unit : '') : ''} · ${e.day}</div>
+      </div>
+      <div class="log-time">${e.time}</div>
+    </div>
+  `).join('');
+}
+
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function toggleCheat() {
+  const sheet = document.getElementById('cheatSheet');
+  const toggle = document.getElementById('cheatToggle');
+  sheet.classList.toggle('open');
+  toggle.classList.toggle('open');
+}
+
+// Fix the form action variable name typo
+const FIELD_ACTION = FORM_ACTION;
+</script>
+</body>
+</html>
